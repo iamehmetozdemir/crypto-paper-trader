@@ -1,202 +1,149 @@
 # Crypto Paper Trader
 
-Kripto vadeli işlemlerde kısa vadeli tahmin, komisyonu aşabiliyor mu? Bu proje
-soruyu gerçek para kullanmadan sınar: veri toplar, model eğitir, geçmişte ve
-canlı veride sahte parayla işlem açar.
+**English** · [Türkçe](README.tr.md)
 
-**Kısa cevap: hayır.** Modelde zayıf bir sinyal var (AUC ≈ 0,52), ama maliyetler
-eklenince seçilen kurulum hiç işlem yapmamaktan daha kötü sonuç veriyor.
+I saw posts about trading bots turning $150 into thousands in a few hours and
+wanted to check the idea myself: can a model that predicts short-term price moves
+actually make money once you pay the fees? Everything here uses fake money. No
+wallet, no API keys, no orders sent anywhere.
 
-> *English summary:* An end-to-end paper-trading study on 8 crypto perpetuals
-> (1-minute data, LightGBM, walk-forward validation, fee-aware backtest, live
-> simulation). The model has a weak edge before costs (AUC ≈ 0.52) that does not
-> survive trading fees. No real money and no order submission.
+**Short answer: not with this setup.** The model is slightly better than a coin
+flip (AUC around 0.52), but after trading costs it ends up worse than doing
+nothing.
 
-Eğitim amaçlıdır; yatırım tavsiyesi değildir.
+This is a learning project, not financial advice. Code comments, console output
+and the dashboard are in Turkish.
 
-## Sistem
+## How it works
 
-```
-Binance 1 dk mumlar ─> özellikler ─> walk-forward eğitim ─> backtest
-                          │                                    │
-Hyperliquid canlı veri ───┴──> kaydedilen model ──> paper trading ──> panel
-```
+1. Download one year of 1-minute candles for 8 coins (ADA, TRX, BNB, DOGE, BCH,
+   NEAR, UNI, LTC) from Binance.
+2. Every 5 minutes, build features from past candles only: returns, volatility,
+   volume, where the price sits in its recent range, the market average and the
+   time of day.
+3. Ask: will the price touch the upper or the lower barrier first? The barriers
+   get wider when the market is more volatile.
+4. Train LightGBM (and logistic regression for comparison) month by month, always
+   on data that comes before the month being predicted.
+5. Open a fake position only if the expected return is bigger than the cost.
+6. Run the same rules live on public Hyperliquid data.
 
-| Dosya | Görev |
+| File | What it does |
 |---|---|
-| `download_history.py` | Geçmiş veriyi indirir, SHA256 ile doğrular, temizler |
-| `record_orderbook.py` | Canlı emir defteri ve işlemleri kaydeder |
-| `features.py` | Özellikler ve etiketler (eğitim ve canlıda aynı kod) |
-| `train.py` | Aylık walk-forward eğitim, LightGBM ve lojistik regresyon |
-| `portfolio.py` | Pozisyon boyutu, komisyon, risk kuralları |
-| `backtest.py` | Maliyetli simülasyon ve rastgele karşılaştırma |
-| `analyze.py` | Kalibrasyon, güven dilimleri, özellik önemi |
-| `calibrate.py` | Olasılık kalibrasyonu deneyi |
-| `paper.py` | Canlı veriyle sahte para |
-| `dashboard.py` | Streamlit paneli |
+| `download_history.py` | Downloads and checks the historical data |
+| `record_orderbook.py` | Records the live order book and trades |
+| `features.py` | Features and labels, shared by training and live |
+| `train.py` | Month-by-month training |
+| `portfolio.py` | Position size, fees, risk rules |
+| `backtest.py` | Simulation with costs, plus a random baseline |
+| `analyze.py`, `calibrate.py` | Looking into why it loses |
+| `paper.py` | Live simulation |
+| `dashboard.py` | Streamlit dashboard |
 
-## Kurulum
+## Running it
 
-Python 3.13 ile geliştirildi.
+I used Python 3.13.
 
-```powershell
+```bash
 pip install -r requirements.txt
-```
-
-```powershell
 python -m pytest -q
-```
-
-Sırasıyla (ilk komut yaklaşık 147 MB indirir):
-
-```powershell
-python download_history.py --yes
-```
-
-```powershell
+python download_history.py --yes   # about 147 MB
 python train.py
-```
-
-```powershell
-python backtest.py
-```
-
-```powershell
+python backtest.py                 # took about 9 minutes on my machine
 python train.py --holdout
-```
-
-```powershell
 python backtest.py --holdout
-```
-
-```powershell
 python train.py --final 240
-```
-
-```powershell
 python analyze.py
-```
-
-```powershell
 python analyze.py --holdout
-```
-
-```powershell
 python calibrate.py
 ```
 
-Doğrulama backtest'i geliştirme bilgisayarında yaklaşık 9 dakika sürdü.
+Live simulation and dashboard:
 
-Canlı simülasyon ve panel:
-
-```powershell
+```bash
 python paper.py
-```
-
-```powershell
 streamlit run dashboard.py
 ```
 
-## Yöntem
+## Results
 
-- **Veri:** ADA, TRX, BNB, DOGE, BCH, NEAR, UNI, LTC; Kasım 2025 – Ekim 2026,
-  coin başına 525.600 dakikalık mum. Tekrar, bozuk satır ve eksik dakika yok.
-- **Karar:** 5 dakikada bir. Özellikler yalnızca kapanmış mumlardan hesaplanır:
-  getiri, oynaklık, hacim, işlem sayısı, aralıktaki konum, piyasa ortalaması,
-  saat.
-- **Hedef:** Fiyat önce yukarıdaki mi, aşağıdaki mi bariyere değecek? Bariyer
-  oynaklıkla ölçeklenir. En uzun süre 15, 60 veya 240 dakika.
-- **Doğrulama:** Her ay yalnızca öncesindeki veriyle tahmin edilir. Etiketi test
-  ayına taşan eğitim satırları atılır.
-- **Seçim:** Süre, doğrulama aylarındaki ortalama AUC'ye göre seçildi (240 dk).
-  Eylül–Ekim 2026 sona saklandı ve model ayarları sonuçlara göre değiştirilmedi.
-- **İşlem kuralı:** Beklenen getiri maliyetten büyükse açılır. En fazla 4
-  pozisyon, aynı yönde en fazla 3, yüksek korelasyonlu ikinci bahis yok,
-  kaldıraç yok, 10 dolardan küçük emir açılmaz (bakiyesi 40 doların altına inen
-  simülasyon bu yüzden durur).
-- **Maliyet:** taker %0,045 + %0,01 kayma (her iki tarafta); maker %0,015.
-  Maker girişte emir yalnızca fiyat içinden geçerse dolmuş sayılır.
+Positions last at most 240 minutes and each run starts with $150. I picked 240
+minutes because it had the best average AUC on May–August 2026. September and
+October were kept aside until the end.
 
-## Sonuçlar
-
-Süre 240 dk, başlangıç 150 dolar. Hiç işlem yapmamak: **150,00**.
-
-### Model (AUC, 0,50 = yazı tura)
-
-| Model | Doğrulama (May–Ağu) | Saklanan (Eyl–Eki) |
+| Model (AUC, 0.50 = coin flip) | May–Aug | Sep–Oct |
 |---|---|---|
-| LightGBM | 0,524 | 0,518 |
-| Lojistik regresyon | 0,511 | 0,514 |
-| "Yükselen yükselir" kuralı | 0,505 | 0,509 |
+| LightGBM | 0.524 | 0.518 |
+| Logistic regression | 0.511 | 0.514 |
+| "If it went up, it keeps going up" | 0.505 | 0.509 |
 
-LightGBM aydan aya 0,500 ile 0,541 arasında değişti.
+Final balance (doing nothing = **$150.00**):
 
-### Backtest son bakiyesi
-
-| Dönem | Maliyet | LightGBM | Lojistik | Rastgele (medyan, %5–%95) |
+| Period | Costs | LightGBM | Logistic | Random: median (5%–95%) |
 |---|---|---|---|---|
-| Doğrulama | taker | 76,30 | 49,83 | 46,28 (39,71–65,00) |
-| Doğrulama | maker | 79,57 | 78,53 | 63,62 (48,17–90,16) |
-| Doğrulama | maliyetsiz | 196,97 | 120,51 | 154,75 (109,71–194,52) |
-| Saklanan | taker | 110,49 | 82,43 | 81,85 (60,88–97,14) |
-| Saklanan | maker | 101,02 | 96,64 | 98,68 (75,41–116,87) |
-| Saklanan | maliyetsiz | 176,19 | 128,25 | 152,03 (108,99–198,65) |
+| May–Aug | taker | 76.30 | 49.83 | 46.28 (39.71–65.00) |
+| May–Aug | maker | 79.57 | 78.53 | 63.62 (48.17–90.16) |
+| May–Aug | no costs | 196.97 | 120.51 | 154.75 (109.71–194.52) |
+| Sep–Oct | taker | 110.49 | 82.43 | 81.85 (60.88–97.14) |
+| Sep–Oct | maker | 101.02 | 96.64 | 98.68 (75.41–116.87) |
+| Sep–Oct | no costs | 176.19 | 128.25 | 152.03 (108.99–198.65) |
 
-Tüm süreler, iki model, iki dönem ve iki maliyetli senaryo (24 kurulum) içinde
-150 doların üstünde kalan yalnızca bir tane var: 15 dk lojistik taker, saklanan
-dönemde 152,93 (136 işlem). Aynı kurulum doğrulamada 143,51 ile kaybetti. Bu
-kadar denemede tek bir artı sonuç kanıt değildir.
+I tried 24 setups with costs (3 time limits, 2 models, 2 periods, 2 order
+types). Only one finished above $150: the 15-minute logistic taker run in Sep–Oct
+($152.93, 136 trades). The same setup lost money in May–August, so I don't count
+it as evidence of anything.
 
-## Neden kaybediyor?
+## What I learned
 
-1. **Maliyet sinyalden büyük.** Doğrulamada tüm sinyallerin maliyet öncesi
-   ortalama getirisi %0,014; taker gidiş-dönüş maliyeti %0,11.
-2. **Model fazla emin.** En yüksek olasılık diliminde ortalama tahmin 0,60,
-   gerçekleşen 0,54. Beklenti filtresi bu yüzden gereğinden çok işlem açıyor.
-3. **Güven, getiriye dönüşmüyor.** Saklanan dönemde en emin %1'lik dilimin
-   maliyet öncesi ortalaması negatif (−%0,12).
-4. **Fiyat dışı özellikler baskın.** Son modelde kazancın yaklaşık %20'si uzun
-   dönem oynaklıktan, %24'ü saatten, %12'si coin kimliğinden geliyor. Bunların
-   döneme özgü olabileceği bir risk.
+- **Fees matter more than I expected.** In May–August the average signal earned
+  0.014% before costs, while opening and closing a taker position costs 0.11%.
+- **The model is overconfident.** When it said about 60%, it happened 54% of the
+  time. So the "is this worth it?" filter opened too many trades.
+- **More confidence did not mean more profit.** In Sep–Oct the most confident 1%
+  of signals lost 0.12% on average, even before costs.
+- **It leans on things other than price moves.** About 20% of the final model's
+  gain comes from long-term volatility, 24% from the time of day and 12% from
+  which coin it is. These may only hold for this particular period.
+- **Beating random is not enough.** LightGBM beat the random baseline in the taker
+  runs, but the random version also traded more and paid more fees, so not all of
+  that gap is prediction skill. In the maker runs it stayed inside the random
+  range.
 
-LightGBM taker senaryosunda iki dönemde de rastgelenin %95 sınırının üstünde
-kaldı. Ancak rastgele sürüm daha çok işlem açtığı için daha çok komisyon ödedi;
-fark yalnızca tahmin gücü olarak okunmamalı. Maker senaryosunda ve saklanan
-dönemin maliyetsiz sonucunda model rastgele aralığın içinde.
+### Calibration experiment
 
-### Kalibrasyon deneyi
+I rescaled the probabilities using only predictions from earlier months (so the
+first period here is June–August).
 
-Olasılıklar yalnızca önceki ayların örneklem dışı tahminleriyle düzeltildi
-(doğrulamada Haziran–Ağustos).
-
-| Dönem | Maliyet | Ham | Kalibre | İşlem sayısı (ham → kalibre) |
+| Period | Costs | Before | After | Trades |
 |---|---|---|---|---|
-| Doğrulama | taker | 75,61 | 75,64 | 2640 → 1907 |
-| Doğrulama | maker | 76,62 | 83,82 | 2873 → 2357 |
-| Saklanan | taker | 110,49 | 124,51 | 1876 → 875 |
-| Saklanan | maker | 101,02 | 110,64 | 2027 → 1295 |
+| Jun–Aug | taker | 75.61 | 75.64 | 2640 → 1907 |
+| Jun–Aug | maker | 76.62 | 83.82 | 2873 → 2357 |
+| Sep–Oct | taker | 110.49 | 124.51 | 1876 → 875 |
+| Sep–Oct | maker | 101.02 | 110.64 | 2027 → 1295 |
 
-Daha az işlem açıldı ve kayıp aynı kaldı ya da azaldı, ama kâra geçmedi. Deney
-saklanan dönem görüldükten sonra eklendiği için oradaki rakamlar bağımsız kanıt
-değildir.
+Fewer trades and the same or smaller losses, but still no profit. I added this
+after seeing the Sep–Oct results, so those two rows are not independent evidence.
 
-## Sınırlamalar
+## Rules and costs
 
-- Fonlama ücreti hesaba katılmaz.
-- Eğitim Binance, canlı simülasyon Hyperliquid verisiyle yapılır.
-- Hedef ve zarar durdurma tam fiyatından dolar sayılır; gerçekte zarar durdurma
-  daha kötü dolabilir. Emir defteri derinliği modellenmez.
-- Beklenti hesabı süre dolarak kapanan işlemleri yok sayar.
-- Bir yıllık veri ve toplam altı test ayı, farklı piyasa koşulları için azdır.
-- Canlı simülasyon dakikada bir kontrol eder; fiyatlar REST ile okunur.
-- Emir defteri kaydı henüz modelde kullanılmıyor. Taraf başına 5 seviye, yaklaşık
-  yarım saniyede bir gelir (`fast` seçeneği olmadan yaklaşık 12 saniyede bir
-  geldi). Abone olunca eski işlemler de gönderilir; `id` ile tekilleştirin ve
-  borsa saati olan `time` alanını kullanın.
+- At most 4 positions, at most 3 in the same direction, no second bet on a highly
+  correlated coin, no leverage, no orders under $10 (a run that drops below $40
+  therefore stops trading).
+- Taker: 0.045% fee plus 0.01% slippage on each side. Maker: 0.015% fee, and an
+  entry order only counts as filled if the price trades through it.
+- If a candle touches both barriers, it counts as a loss.
 
-## Sonraki adımlar
+## What is missing
 
-- Emir defteri dengesizliği gibi özellikler (yeterli kayıt biriktikten sonra)
-- Daha uzun süreler ve daha uzun geçmiş
-- Süre dolumunu da tahmin eden bir beklenti modeli
-- Yeni fikirleri yeni, hiç bakılmamış bir dönemde sınamak
+- Funding fees are ignored.
+- Training uses Binance data, the live simulation uses Hyperliquid.
+- Stops fill exactly at their price, which is optimistic. Order book depth is not
+  modelled.
+- The expected return calculation ignores trades that close because time ran out.
+- One year of data and six test months are not much.
+- The recorded order book is not used by the model yet. It arrives with 5 levels
+  per side about twice a second (without the `fast` option it came about every 12
+  seconds).
+
+Next things I'd like to try: order book features, longer history and testing new
+ideas on months I haven't looked at.
