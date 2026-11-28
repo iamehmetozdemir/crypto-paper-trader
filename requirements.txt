@@ -1,0 +1,9 @@
+numpy
+pandas
+pyarrow
+requests
+websockets
+lightgbm
+scikit-learn
+streamlit
+pytest

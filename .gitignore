@@ -1,0 +1,7 @@
+data/
+models/
+results/equity_*.csv
+results/trades_*.csv
+__pycache__/
+.pytest_cache/
+.env
