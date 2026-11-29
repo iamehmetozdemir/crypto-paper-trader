@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crypto Paper Trader · Live demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Crypto Paper Trader</h1>
+        <p data-i18n="tagline" class="muted"></p>
+      </div>
+      <div class="segmented" id="language" role="group" aria-label="Language">
+        <button type="button" data-value="en">English</button>
+        <button type="button" data-value="tr">Türkçe</button>
+      </div>
+    </header>
+
+    <p class="notice" data-i18n="notice"></p>
+
+    <div class="filters">
+      <span data-i18n="costLabel"></span>
+      <div class="segmented" id="scenario" role="group">
+        <button type="button" data-value="taker">Taker</button>
+        <button type="button" data-value="maker">Maker</button>
+        <button type="button" data-value="free" data-i18n="free"></button>
+      </div>
+      <span class="muted" id="cost-note"></span>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 data-i18n="liveTitle"></h2>
+        <span class="muted" id="status" aria-live="polite"></span>
+      </div>
+      <p class="muted" data-i18n="liveHelp"></p>
+      <div class="table-wrap">
+        <table class="signals">
+          <thead>
+            <tr>
+              <th data-i18n="coin"></th>
+              <th class="num" data-i18n="price"></th>
+              <th data-i18n="probability"></th>
+              <th class="num" data-i18n="target"></th>
+              <th class="num" data-i18n="expected"></th>
+              <th data-i18n="decision"></th>
+            </tr>
+          </thead>
+          <tbody id="signals"></tbody>
+        </table>
+      </div>
+      <p id="summary"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 data-i18n="pastTitle"></h2>
+        <div class="segmented" id="period" role="group">
+          <button type="button" data-value="validation" data-i18n="validation"></button>
+          <button type="button" data-value="holdout" data-i18n="holdout"></button>
+        </div>
+      </div>
+      <p class="muted" data-i18n="pastHelp"></p>
+      <p class="warning" id="free-warning" data-i18n="freeWarning" hidden></p>
+      <div class="stats" id="stats"></div>
+      <div class="legend" id="legend"></div>
+      <div id="chart"></div>
+      <details>
+        <summary data-i18n="tableView"></summary>
+        <div class="table-wrap" id="data-table"></div>
+      </details>
+    </section>
+
+    <footer class="muted">
+      <p data-i18n="footer"></p>
+      <p><a href="https://github.com/iamehmetozdemir/crypto-paper-trader">GitHub</a></p>
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

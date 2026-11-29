@@ -2,6 +2,10 @@
 
 **English** · [Türkçe](README.tr.md)
 
+**[Live demo](https://iamehmetozdemir.github.io/crypto-paper-trader/)**: the model runs in your browser on live data. The page
+opens with trading costs set to zero; switch to Taker or Maker to see what fees
+do.
+
 I saw posts about trading bots turning $150 into thousands in a few hours and
 wanted to check the idea myself: can a model that predicts short-term price moves
 actually make money once you pay the fees? Everything here uses fake money. No
@@ -39,6 +43,7 @@ and the dashboard are in Turkish.
 | `analyze.py`, `calibrate.py` | Looking into why it loses |
 | `paper.py` | Live simulation |
 | `dashboard.py` | Streamlit dashboard |
+| `export_web.py`, `docs/` | Browser demo (the same model ported to JavaScript, checked by a test) |
 
 ## Running it
 
@@ -56,12 +61,13 @@ python train.py --final 240
 python analyze.py
 python analyze.py --holdout
 python calibrate.py
+python export_web.py               # refresh the demo files
 ```
 
 Live simulation and dashboard:
 
 ```bash
-python paper.py
+python paper.py                    # add --no-costs to ignore fees
 streamlit run dashboard.py
 ```
 

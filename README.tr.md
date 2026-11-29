@@ -2,6 +2,10 @@
 
 [English](README.md) · **Türkçe**
 
+**[Canlı demo](https://iamehmetozdemir.github.io/crypto-paper-trader/)**: model tarayıcında canlı veriyle çalışıyor. Sayfa işlem
+maliyeti sıfır varsayılarak açılıyor; komisyonun etkisini görmek için Taker ya da
+Maker'ı seç.
+
 150 doları birkaç saatte binlerce dolar yapan botlarla ilgili paylaşımlar görünce
 fikri kendim denemek istedim: kısa vadeli fiyat hareketini tahmin eden bir model,
 komisyonu ödedikten sonra gerçekten para kazanabilir mi? Buradaki her şey sahte
@@ -37,6 +41,7 @@ Bu bir öğrenme projesi, yatırım tavsiyesi değil.
 | `analyze.py`, `calibrate.py` | Neden kaybettiğine bakmak için |
 | `paper.py` | Canlı simülasyon |
 | `dashboard.py` | Streamlit paneli |
+| `export_web.py`, `docs/` | Tarayıcı demosu (aynı model JavaScript'e taşındı, bir test karşılaştırıyor) |
 
 ## Çalıştırma
 
@@ -54,12 +59,13 @@ python train.py --final 240
 python analyze.py
 python analyze.py --holdout
 python calibrate.py
+python export_web.py               # demo dosyalarını yeniler
 ```
 
 Canlı simülasyon ve panel:
 
 ```bash
-python paper.py
+python paper.py                    # komisyonsuz için --no-costs
 streamlit run dashboard.py
 ```
 

@@ -25,6 +25,7 @@ PREDICTION_DIR = ROOT / "data" / "predictions"
 RESULT_DIR = ROOT / "results"
 MODEL_DIR = ROOT / "models"
 PAPER_DIR = ROOT / "data" / "paper"
+PAPER_FREE_DIR = ROOT / "data" / "paper_free"
 
 # Model. Bu ayarlar sonuçlara bakılmadan seçildi; sonuca göre değiştirmek
 # test verisine uydurmak olur.

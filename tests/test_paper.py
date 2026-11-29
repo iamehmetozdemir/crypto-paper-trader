@@ -130,6 +130,21 @@ def test_open_save_reload_and_close(tmp_path):
         config.START_EQUITY + trades["net"].sum())
 
 
+def test_no_cost_mode_charges_nothing(tmp_path):
+    market = FakeMarket()
+    market.quote = lambda coin: (market.data[coin]["close"].iloc[899],) * 2 + (
+        minutes(900.1),)
+    trader = paper.PaperTrader(tmp_path, market, SureModel(0.5001), 240,
+                               fee=0.0, slippage=0.0)
+    trader.cycle(minutes(900.1))
+    # Maliyet sıfırken en küçük üstünlük bile işlem açmaya yeter.
+    assert trader.portfolio.positions and trader.portfolio.fees == 0
+    assert trader.portfolio.cash == config.START_EQUITY
+    trader.cycle(minutes(1200.1))
+    trades = pd.read_csv(tmp_path / "trades.csv")
+    assert (trades["fees"] == 0).all() and (trades["slippage"] == 0).all()
+
+
 def test_same_decision_is_not_repeated_and_stale_one_is_skipped(tmp_path):
     trader = paper.PaperTrader(tmp_path, FakeMarket(), SureModel(0.5), 240)
     trader.cycle(minutes(900.1))

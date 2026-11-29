@@ -4,6 +4,7 @@
     python paper.py --minutes 15
     python paper.py --once          # tek tur
     python paper.py --reset         # sahte bakiyeyi ve kayıtları sıfırla
+    python paper.py --no-costs      # komisyon ve kayma sıfır (gerçekçi değil)
 
 Cüzdan ve anahtar kullanılmaz; yalnızca Hyperliquid'in herkese açık verisi
 okunur. Taker senaryosu: alırken en iyi satış, satarken en iyi alış fiyatı.
@@ -128,9 +129,11 @@ def append_csv(path: Path, rows: list[dict]) -> None:
 
 
 class PaperTrader:
-    def __init__(self, directory: Path, market, model, horizon: int):
+    def __init__(self, directory: Path, market, model, horizon: int,
+                 fee: float = config.TAKER_FEE,
+                 slippage: float = config.SLIPPAGE):
         self.directory, self.market, self.model = directory, market, model
-        self.horizon = horizon
+        self.horizon, self.fee, self.slippage = horizon, fee, slippage
         directory.mkdir(parents=True, exist_ok=True)
         self.state_path = directory / "state.json"
         if self.state_path.exists():
@@ -164,8 +167,7 @@ class PaperTrader:
             gross, _, when, reason = result
             if data["open_time"].iloc[0] > pd.Timestamp(position.opened):
                 reason += "_veri_eksik"
-            trade = self.portfolio.close(
-                coin, gross, config.TAKER_FEE, config.SLIPPAGE)
+            trade = self.portfolio.close(coin, gross, self.fee, self.slippage)
             closed.append({**trade, "closed": when, "reason": reason})
         return closed
 
@@ -187,7 +189,7 @@ class PaperTrader:
             return []
         self.last_decision = str(decision)
         probability = self.model.predict(rows[features.FEATURES])
-        cost = 2 * (config.TAKER_FEE + config.SLIPPAGE)
+        cost = 2 * (self.fee + self.slippage)
         signals = []
         for row, p in zip(rows.itertuples(), probability):
             barrier = config.BARRIER_K * row.vol_240 * np.sqrt(self.horizon)
@@ -213,7 +215,7 @@ class PaperTrader:
             self.portfolio.open(
                 coin, side, ask if side > 0 else bid, signal["barrier"],
                 quoted, quoted + pd.Timedelta(minutes=self.horizon), prices,
-                config.TAKER_FEE, config.SLIPPAGE)
+                self.fee, self.slippage)
             signal["action"] = "acildi"
         return signals
 
@@ -254,17 +256,23 @@ def main() -> None:
     parser.add_argument("--minutes", type=float)
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--reset", action="store_true")
+    parser.add_argument("--no-costs", action="store_true")
     args = parser.parse_args()
+    # İki mod ayrı bakiye ve kayıt tutar.
+    directory = config.PAPER_FREE_DIR if args.no_costs else config.PAPER_DIR
+    costs = {"fee": 0.0, "slippage": 0.0} if args.no_costs else {}
 
     if args.reset:
         for name in ("state.json", "trades.csv", "signals.csv", "equity.csv"):
-            (config.PAPER_DIR / name).unlink(missing_ok=True)
+            (directory / name).unlink(missing_ok=True)
         print("Sahte bakiye sıfırlandı.")
         return
 
     model, horizon = load_model()
     market = Market()
-    trader = PaperTrader(config.PAPER_DIR, market, model, horizon)
+    trader = PaperTrader(directory, market, model, horizon, **costs)
+    if args.no_costs:
+        print("Komisyonsuz mod: sonuçlar gerçek işlemden iyi görünür.")
     end = time.monotonic() + args.minutes * 60 if args.minutes else None
     try:
         while True:
